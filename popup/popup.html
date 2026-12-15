@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hunyuan 3D UI Translator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Hunyuan 3D UI Translator</h1>
+    <label class="toggle-row" for="language-toggle">
+      <span class="toggle-text">
+        <span class="toggle-label">English interface</span>
+        <span class="toggle-hint">Off restores the original Chinese UI</span>
+      </span>
+      <span class="switch">
+        <input id="language-toggle" type="checkbox">
+        <span class="slider"></span>
+      </span>
+    </label>
+    <p id="page-status" class="status">Checking page…</p>
+    <button id="collect-button" type="button">Copy untranslated Chinese strings</button>
+    <p id="collect-status" class="status"></p>
+    <pre id="collect-preview" class="preview" hidden></pre>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
