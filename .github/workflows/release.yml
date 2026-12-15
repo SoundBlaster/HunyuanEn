@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v0.0.1'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: release
+        run: |
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VERSION="$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')"
+            TAG="v${VERSION}"
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check tag exists
+        id: tag
+        run: |
+          TAG="${{ steps.release.outputs.tag }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG does not exist yet; skipping release."
+          fi
+
+      - name: Validate manifest and translations
+        if: steps.tag.outputs.exists == 'true'
+        run: |
+          python3 -m json.tool manifest.json > /dev/null
+          python3 -m json.tool translations.json > /dev/null
+
+      - name: Build zip
+        if: steps.tag.outputs.exists == 'true'
+        run: |
+          mkdir -p dist
+          zip -r "dist/hunyuan-3d-ui-translator-${{ steps.release.outputs.version }}.zip" \
+            manifest.json content.js translations.json popup LICENSE
+
+      - name: Create GitHub Release
+        if: steps.tag.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.release.outputs.tag }}"
+          VERSION="${{ steps.release.outputs.version }}"
+          ZIP="dist/hunyuan-3d-ui-translator-${VERSION}.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+          else
+            gh release create "$TAG" "$ZIP" \
+              --title "Hunyuan 3D UI Translator ${VERSION}" \
+              --generate-notes \
+              --verify-tag
+          fi
