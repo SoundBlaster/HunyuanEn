@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Hunyuan 3D UI Translator",
+  "version": "0.0.2",
+  "description": "Translates the Hunyuan 3D Studio interface into English using deterministic string pairs.",
+  "minimum_chrome_version": "109",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://3d.hunyuan.tencent.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://3d.hunyuan.tencent.com/*"
+      ],
+      "js": [
+        "shared/webext.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "Hunyuan 3D UI Translator",
+    "default_popup": "popup/popup.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "translations.json"
+      ],
+      "matches": [
+        "https://3d.hunyuan.tencent.com/*"
+      ]
+    }
+  ]
+}

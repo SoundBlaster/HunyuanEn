@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const ext = globalThis.hunyuanExt;
   const DEFAULT_LANGUAGE = 'en';
   const STORAGE_KEY = 'language';
   const TRANSLATED_ATTRIBUTES = ['placeholder', 'title', 'aria-label', 'alt'];
@@ -67,7 +68,7 @@
   }
 
   async function loadDictionary() {
-    const response = await fetch(browser.runtime.getURL('translations.json'));
+    const response = await fetch(ext.getURL('translations.json'));
     if (!response.ok) {
       throw new Error(`Failed to load translations.json: ${response.status}`);
     }
@@ -402,21 +403,21 @@
     return [...found];
   }
 
-  function handleMessage(message) {
-    if (!message || typeof message !== 'object') return undefined;
+  function handleMessage(message, sender, sendResponse) {
+    if (!message || typeof message !== 'object' || typeof sendResponse !== 'function') return;
     if (message.type === 'get-status') {
-      return Promise.resolve({
+      sendResponse({
         language: language || DEFAULT_LANGUAGE,
         ready: Boolean(dictionary)
       });
+      return;
     }
     if (message.type === 'collect-untranslated') {
-      return Promise.resolve({
+      sendResponse({
         strings: collectUntranslated(),
         ready: Boolean(dictionary)
       });
     }
-    return undefined;
   }
 
   function handleStorageChange(changes, areaName) {
@@ -433,7 +434,7 @@
     }
     let storedLanguage = DEFAULT_LANGUAGE;
     try {
-      const result = await browser.storage.local.get({ [STORAGE_KEY]: DEFAULT_LANGUAGE });
+      const result = await ext.getLocal({ [STORAGE_KEY]: DEFAULT_LANGUAGE });
       storedLanguage = result[STORAGE_KEY] ?? DEFAULT_LANGUAGE;
     } catch (error) {
       console.warn('[Hunyuan 3D UI Translator] Failed to read language preference', error);
@@ -441,7 +442,7 @@
     applyLanguage(storedLanguage);
   }
 
-  browser.runtime.onMessage.addListener(handleMessage);
-  browser.storage.onChanged.addListener(handleStorageChange);
+  ext.onMessage(handleMessage);
+  ext.onStorageChanged(handleStorageChange);
   init();
 })();

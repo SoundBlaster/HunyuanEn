@@ -3,13 +3,13 @@ const pageStatus = document.getElementById('page-status');
 const collectButton = document.getElementById('collect-button');
 const collectStatus = document.getElementById('collect-status');
 const collectPreview = document.getElementById('collect-preview');
+const ext = globalThis.hunyuanExt;
 
 let activeTabId = null;
 
 async function getActiveTab() {
   try {
-    const tabs = await browser.tabs.query({ active: true, currentWindow: true });
-    return tabs[0] || null;
+    return await ext.queryActiveTab();
   } catch {
     return null;
   }
@@ -18,7 +18,7 @@ async function getActiveTab() {
 async function sendToTab(message) {
   if (activeTabId === null) return null;
   try {
-    return await browser.tabs.sendMessage(activeTabId, message);
+    return await ext.sendMessage(activeTabId, message);
   } catch {
     return null;
   }
@@ -72,7 +72,7 @@ async function refreshStatus() {
 
 async function init() {
   try {
-    const stored = await browser.storage.local.get({ language: 'en' });
+    const stored = await ext.getLocal({ language: 'en' });
     toggle.checked = stored.language !== 'zh';
   } catch {
     toggle.checked = true;
@@ -85,7 +85,7 @@ async function init() {
 toggle.addEventListener('change', async () => {
   const language = toggle.checked ? 'en' : 'zh';
   try {
-    await browser.storage.local.set({ language });
+    await ext.setLocal({ language });
   } catch {
     pageStatus.textContent = 'Could not save the language preference.';
     return;

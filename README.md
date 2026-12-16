@@ -1,6 +1,6 @@
 # Hunyuan 3D UI Translator
 
-**Английский интерфейс для Tencent Hunyuan 3D Studio — без переключения языка на сайте, без машинного перевода и без чтения иероглифов.**
+**Английский интерфейс для Tencent Hunyuan 3D Studio в Firefox и Chrome — без переключения языка на сайте, без машинного перевода и без чтения иероглифов.**
 
 ## Проблема
 
@@ -10,7 +10,7 @@
 
 ## Решение
 
-Расширение для Firefox переводит интерфейс на английский **строгими детерминированными парами строк**, взятыми из официальных языковых ресурсов самого сайта:
+Расширение переводит интерфейс на английский **строгими детерминированными парами строк**, взятыми из официальных языковых ресурсов самого сайта:
 
 - никакого машинного перевода и «примерных» формулировок;
 - переводятся кнопки, подписи, подсказки, `placeholder`, `title`, `aria-label` и заголовок страницы;
@@ -18,29 +18,49 @@
 - React/SPA-перерисовки обрабатываются через `MutationObserver`;
 - переключатель **English / 中文** мгновенно возвращает исходный китайский текст;
 - кнопка в popup копирует все ещё непереведённые китайские строки, чтобы быстро дополнить словарь;
+- общее ядро для Firefox и Chrome, отличаются только манифесты и адаптер WebExtension API;
 - расширение не отправляет данные наружу и не использует сетевые запросы, кроме загрузки собственного локального словаря.
 
 ## Быстрый старт
 
-Требуется **Firefox 140+**.
+Требуется Node.js 20+ для сборки.
 
-1. Скачайте репозиторий или клонируйте его:
+```bash
+git clone https://github.com/SoundBlaster/HunyuanEn.git
+cd HunyuanEn
+node scripts/build.mjs
+```
 
-   ```bash
-   git clone https://github.com/SoundBlaster/HunyuanEn.git
-   ```
+Команда создаёт готовые сборки в `dist/firefox` и `dist/chrome`.
 
-2. Откройте в Firefox страницу `about:debugging#/runtime/this-firefox`.
+### Firefox (140+)
 
-3. Нажмите **Load Temporary Add-on…** и выберите файл `manifest.json` из папки проекта.
+1. Откройте `about:debugging#/runtime/this-firefox`.
+2. Нажмите **Load Temporary Add-on…**.
+3. Выберите `dist/firefox/manifest.json`.
+4. Откройте [Hunyuan 3D Studio](https://3d.hunyuan.tencent.com/studio/creation/model/high) — интерфейс станет английским автоматически.
 
-4. Откройте [Hunyuan 3D Studio](https://3d.hunyuan.tencent.com/studio/creation/model/high). Интерфейс должен стать английским автоматически.
+### Chrome (109+)
 
-5. Нажмите на иконку расширения в панели Firefox, чтобы при необходимости переключить **English / 中文** или скопировать непереведённые строки.
+1. Откройте `chrome://extensions`.
+2. Включите **Developer mode**.
+3. Нажмите **Load unpacked** и выберите папку `dist/chrome`.
+4. Откройте [Hunyuan 3D Studio](https://3d.hunyuan.tencent.com/studio/creation/model/high) — интерфейс станет английским автоматически.
 
-> Временное расширение действует до перезапуска Firefox. Для постоянной установки см. раздел ниже.
+Нажмите на иконку расширения в панели браузера, чтобы переключить **English / 中文** или скопировать непереведённые строки.
+
+> Временное расширение Firefox действует до перезапуска. Chrome-сборка из `dist/chrome` работает до обновления/удаления папки.
+
+## Готовые сборки
+
+В GitHub Releases публикуются два архива на версию:
+
+- `hunyuan-3d-ui-translator-firefox-<version>.zip`
+- `hunyuan-3d-ui-translator-chrome-<version>.zip`
 
 ## Постоянная установка
+
+### Firefox
 
 Обычный Firefox устанавливает постоянно только расширения, подписанные Mozilla. Самый простой способ — подписать приватную сборку (unlisted) через AMO:
 
@@ -49,6 +69,7 @@
 
    ```bash
    npx web-ext sign --channel=unlisted \
+     --source-dir dist/firefox \
      --api-key=YOUR_API_KEY \
      --api-secret=YOUR_API_SECRET
    ```
@@ -56,6 +77,10 @@
 3. Установите полученный подписанный `.xpi` в Firefox.
 
 Альтернатива для разработки — Firefox Developer Edition / Nightly с отключённой проверкой подписи (`xpinstall.signatures.required = false`).
+
+### Chrome
+
+Для личной установки используйте **Load unpacked** с папкой `dist/chrome`. Для распространения загрузите `hunyuan-3d-ui-translator-chrome-<version>.zip` в Chrome Web Store Developer Dashboard.
 
 ## Использование
 
@@ -65,12 +90,15 @@
 
 ## Как устроено
 
-| Файл | Назначение |
+| Путь | Назначение |
 | --- | --- |
-| `manifest.json` | Манифест Firefox MV3: доступ только к `https://3d.hunyuan.tencent.com/*` |
+| `browsers/firefox/manifest.json` | Манифест Firefox MV3 |
+| `browsers/chrome/manifest.json` | Манифест Chrome MV3 |
+| `shared/webext.js` | Совместимый адаптер `browser`/`chrome` API |
 | `content.js` | Перевод текстовых узлов и атрибутов, шаблоны, `MutationObserver`, восстановление исходного текста |
 | `translations.json` | Словарь `exact` и `templates` |
 | `popup/` | Переключатель языка и сбор непереведённых строк |
+| `scripts/build.mjs` | Сборка распакованных версий и zip-архивов для Firefox и Chrome |
 
 Словарь извлечён из встроенных `zh`/`en` ресурсов публичных JS-бандлов сайта; часть строк из ленивых чанков добавлена вручную.
 
@@ -92,15 +120,14 @@
 
 - `exact` — точное совпадение текста после `trim`; пробелы по краям сохраняются.
 - `templates` — детерминированные шаблоны с именованными плейсхолдерами `{{name}}`; значения подставляются в перевод без догадок.
-- После правки `translations.json` перезагрузите расширение в `about:debugging`.
+- После правки `translations.json` пересоберите расширение (`node scripts/build.mjs`) и перезагрузите его в браузере.
 
 ## Проверка
 
 ```bash
-npx web-ext lint
+node scripts/build.mjs
+npx web-ext lint --source-dir dist/firefox
 ```
-
-На момент публикации: `0 errors`, `0 warnings`.
 
 ## Ограничения
 

@@ -2,14 +2,12 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag, for example v0.0.1'
+        description: 'Release tag, for example v0.0.2'
         required: true
 
 permissions:
@@ -24,60 +22,50 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Resolve release tag
         id: release
         run: |
           if [ -n "${{ github.event.inputs.tag }}" ]; then
             TAG="${{ github.event.inputs.tag }}"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
           else
-            VERSION="$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')"
-            TAG="v${VERSION}"
+            TAG="${GITHUB_REF_NAME}"
           fi
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid release tag: $TAG" >&2
             exit 1
           fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Check tag exists
-        id: tag
-        run: |
-          TAG="${{ steps.release.outputs.tag }}"
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "Tag $TAG does not exist yet; skipping release."
+          VERSION="${TAG#v}"
+          MANIFEST_VERSION="$(node -p "require('./browsers/firefox/manifest.json').version")"
+          if [ "$VERSION" != "$MANIFEST_VERSION" ]; then
+            echo "Tag version $VERSION does not match manifest version $MANIFEST_VERSION" >&2
+            exit 1
           fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Validate manifest and translations
-        if: steps.tag.outputs.exists == 'true'
-        run: |
-          python3 -m json.tool manifest.json > /dev/null
-          python3 -m json.tool translations.json > /dev/null
+      - name: Build Firefox and Chrome zips
+        run: node scripts/build.mjs
 
-      - name: Build zip
-        if: steps.tag.outputs.exists == 'true'
-        run: |
-          mkdir -p dist
-          zip -r "dist/hunyuan-3d-ui-translator-${{ steps.release.outputs.version }}.zip" \
-            manifest.json content.js translations.json popup LICENSE
+      - name: Lint Firefox build
+        run: npx --yes web-ext lint --source-dir dist/firefox
 
-      - name: Create GitHub Release
-        if: steps.tag.outputs.exists == 'true'
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.release.outputs.tag }}"
           VERSION="${{ steps.release.outputs.version }}"
-          ZIP="dist/hunyuan-3d-ui-translator-${VERSION}.zip"
+          FIREFOX_ZIP="dist/hunyuan-3d-ui-translator-firefox-${VERSION}.zip"
+          CHROME_ZIP="dist/hunyuan-3d-ui-translator-chrome-${VERSION}.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists."
+            gh release upload "$TAG" "$FIREFOX_ZIP" "$CHROME_ZIP" --clobber
           else
-            gh release create "$TAG" "$ZIP" \
+            gh release create "$TAG" "$FIREFOX_ZIP" "$CHROME_ZIP" \
               --title "Hunyuan 3D UI Translator ${VERSION}" \
               --generate-notes \
               --verify-tag
